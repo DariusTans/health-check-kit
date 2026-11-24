@@ -5,16 +5,21 @@ import { finding, result, matches, isIgnored, isEnvFile } from '../util.mjs';
 const SECRET_PATTERNS = [
   [/sb_secret_[A-Za-z0-9_-]{10,}/g, 'Supabase secret key (sb_secret_)'],
   [/sbp_[a-f0-9]{20,}/g, 'Supabase access token (sbp_)'],
-  [/sk-ant-[A-Za-z0-9_-]{20,}/g, 'Anthropic API key'],
-  [/sk-(?:proj-)?[A-Za-z0-9_-]{20,}/g, 'OpenAI API key'],
-  [/AIza[0-9A-Za-z_-]{35}/g, 'Google/Gemini API key'],
+  // lookbehind: not part of a longer word (e.g. "risk-..."); lookahead: real keys contain a digit
+  [/(?<![A-Za-z0-9_-])sk-ant-(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{20,}/g, 'Anthropic API key'],
+  [/(?<![A-Za-z0-9_-])sk-(?:proj-)?(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{20,}/g, 'OpenAI API key'],
+  [/AIza[0-9A-Za-z_-]{35}/g, 'Gemini API key'],
 ];
+// AIza keys are also public Maps/Firebase web keys; only count them next to Gemini usage.
+const GEMINI_CONTEXT = /gemini|generativelanguage|@google\/genai|@google\/generative-ai/i;
+const DOC_FILE = /\.(md|mdx|txt)$|(^|\/)\.env\.(example|sample|template)$/;
 const JWT = /eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g;
 const PUBLIC_ENV = /\b(?:NEXT_PUBLIC_|VITE_)[A-Z0-9_]+/g;
 const SENSITIVE_NAME = /SECRET|SERVICE_ROLE|OPENAI|ANTHROPIC|GEMINI|CLAUDE|PRIVATE|API_KEY|TOKEN/;
-const SAFE_NAME = /ANON_KEY|PUBLISHABLE|PUBLIC_KEY$|SITE_KEY|_URL$|POSTHOG_KEY|SENTRY_DSN/;
+const SAFE_NAME = /ANON_KEY|PUBLISHABLE|PUBLIC_KEY$|SITE_KEY|_URL$|POSTHOG_KEY|SENTRY_DSN|MAPS|FIREBASE|MAPBOX|TINYMCE|RECAPTCHA|TURNSTILE/;
 const LLM_PUBLIC = /\b(?:NEXT_PUBLIC_|VITE_)[A-Z0-9_]*(?:OPENAI|ANTHROPIC|GEMINI|CLAUDE|GOOGLE_AI|GROQ|MISTRAL)[A-Z0-9_]*/g;
-const LLM_IMPORT = /from\s+['"](?:openai|@anthropic-ai\/sdk|@google\/generative-ai|@google\/genai|@ai-sdk\/[\w-]+)['"]/;
+// Provider SDKs only: UI hooks (@ai-sdk/react etc.) and type-only imports are safe on the client.
+const LLM_IMPORT = /^\s*import\s+(?!type\b)[^;]*?from\s+['"](?:openai|@anthropic-ai\/sdk|@google\/generative-ai|@google\/genai|@ai-sdk\/(?!react|ui-utils|svelte|vue|solid|rsc)[\w-]+)['"]/m;
 const USE_CLIENT = /^\s*['"]use client['"]/m;
 
 function jwtRole(token) {
@@ -28,6 +33,7 @@ function secretFindings(file) {
   for (const [re, label] of SECRET_PATTERNS) {
     for (const { m, line } of matches(file, re)) {
       if (label === 'OpenAI API key' && m[0].startsWith('sk-ant-')) continue;
+      if (label === 'Gemini API key' && !GEMINI_CONTEXT.test(file.text)) continue;
       out.push(finding(file.rel, line, redact(m[0]), `พบ ${label} อยู่ในโค้ด`));
     }
   }
@@ -46,9 +52,11 @@ export function run(ctx) {
   // #1
   const f1 = counted.flatMap(secretFindings);
 
+  const codeFiles = files.filter((f) => !DOC_FILE.test(f.rel));
+
   // #2
   const f2 = [];
-  for (const file of files) {
+  for (const file of codeFiles) {
     const seen = new Set();
     for (const { m, line } of matches(file, PUBLIC_ENV)) {
       const name = m[0];
@@ -63,7 +71,7 @@ export function run(ctx) {
 
   // #9
   const f9 = [];
-  for (const file of files) {
+  for (const file of codeFiles) {
     for (const { m, line } of matches(file, /dangerouslyAllowBrowser\s*:\s*true/g)) {
       f9.push(finding(file.rel, line, redact(m[0]), 'เรียก LLM SDK จาก browser โดยตรง (dangerouslyAllowBrowser)'));
     }

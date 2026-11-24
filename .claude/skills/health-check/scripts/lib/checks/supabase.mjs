@@ -30,6 +30,10 @@ export function parseMigrations(files) {
       const name = tableName(m[1]);
       if (name && !tables.has(name)) tables.set(name, { file: f.rel, line: lineOf(sql, m.index) });
     }
+    for (const m of sql.matchAll(/drop\s+table\s+(?:if\s+exists\s+)?([\w.]+)/g)) {
+      const name = tableName(m[1]);
+      if (name) { tables.delete(name); rls.delete(name); }
+    }
     for (const m of sql.matchAll(/alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?([\w.]+)\s+(enable|disable)\s+row\s+level\s+security/g)) {
       const name = tableName(m[1]);
       if (!name) continue;

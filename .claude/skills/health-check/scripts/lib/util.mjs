@@ -13,16 +13,37 @@ export const result = (id, findings, failStatus = 'fail', extra = {}) => ({
   ...extra,
 });
 
-/** All matches of a global regex in a file, as {match, line, index}. */
+const NEWLINES = new WeakMap();
+
+/** 1-based line of `index` in a file, via a cached newline index (binary search). */
+function fileLine(file, index) {
+  let nl = NEWLINES.get(file);
+  if (!nl) {
+    nl = [];
+    for (let i = file.text.indexOf('\n'); i !== -1; i = file.text.indexOf('\n', i + 1)) nl.push(i);
+    NEWLINES.set(file, nl);
+  }
+  let lo = 0, hi = nl.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (nl[mid] < index) lo = mid + 1; else hi = mid;
+  }
+  return lo + 1;
+}
+
+/** All matches of a global regex in a file, as {m, line}. */
 export function matches(file, re) {
   const out = [];
-  for (const m of file.text.matchAll(re)) out.push({ m, line: lineOf(file.text, m.index) });
+  for (const m of file.text.matchAll(re)) out.push({ m, line: fileLine(file, m.index) });
   return out;
 }
 
 function globToRe(glob) {
   const g = glob.replace(/^\//, '').replace(/\/$/, '');
-  const re = g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]');
+  const re = g.replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*\*\//g, '\u0000').replace(/\*\*/g, '\u0001')
+    .replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]')
+    .replace(/\u0000/g, '(?:.*/)?').replace(/\u0001/g, '.*');
   return new RegExp(`(^|/)${re}$`);
 }
 

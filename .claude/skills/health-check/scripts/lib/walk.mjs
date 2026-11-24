@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const MAX_BYTES = 1024 * 1024;
-const SKIP_DIRS = new Set(['node_modules', '.git', '.next', 'dist', 'build', 'out', '.vercel', '.turbo', 'coverage', '.superpowers', '.cache']);
+const SKIP_DIRS = new Set(['node_modules', '.git', '.next', 'dist', 'build', 'out', '.vercel', '.turbo', 'coverage', '.superpowers', '.cache', '.claude']);
 const OWN_OUTPUT = new Set(['health-check-findings.json', 'health-check-report.md']);
 const BUNDLE_DIRS = ['.next/static', 'dist'];
 const LOCKFILES = new Set(['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb', 'bun.lock']);

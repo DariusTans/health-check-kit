@@ -1,7 +1,7 @@
-# Rubric Health Check v0 (24 ข้อ)
+# Rubric Health Check v0.1 (29 ข้อ)
 
 ระดับ: 🔴 fail = ต้องแก้ก่อนเปิดให้ลูกค้าใช้ · 🟡 warn = ควรแก้ก่อนมีผู้ใช้เยอะ · 🟢 pass · ⚪ na = ไม่เกี่ยวกับแอปนี้
-ข้อ **cap** (#1, #2, #3, #9) ถ้าเป็น 🔴 คะแนนรวมจะไม่เกิน 49 · คะแนนและน้ำหนักอยู่ใน `scripts/lib/rubric.mjs`
+ข้อ **cap** (#1, #2, #3, #9) ถ้าเป็น 🔴 คะแนนรวมจะไม่เกิน 49 · คะแนนและน้ำหนักอยู่ใน `scripts/lib/rubric.mjs` · ป้าย OWASP ของแต่ละข้ออยู่ในช่อง `owasp` ของ findings.json
 
 ## Security
 
@@ -106,3 +106,34 @@
 
 **#23 query แบบ list มีการแบ่งหน้า** (script, น้ำหนัก 0) — 🟡 แจ้งเพื่อรู้ไว้ ยังไม่นับคะแนน · Supabase คืนข้อมูลได้สูงสุด 1,000 แถวต่อครั้ง · แก้ได้ด้วย: `.range(from, to)`
 **#24 มี error tracking / monitoring** (script) — 🟡 · แก้ได้ด้วย: Sentry (มี free tier) + uptime monitor · Go-Live Kit: monitoring
+
+## OWASP เพิ่มเติม (v0.1)
+
+**#25 dependency ไม่มีช่องโหว่ high/critical** (script ผ่าน `scan.mjs audit`, A03)
+- ต้อง**ถามผู้ใช้ก่อนรัน**เสมอ เพราะ `npm audit` ส่งรายชื่อ package และเวอร์ชันไปที่ npm registry
+- 🔴 มีช่องโหว่ critical · 🟡 มีช่องโหว่ high · 🟢 ไม่มี high/critical (moderate/low แจ้งไว้ไม่นับคะแนน)
+- ผู้ใช้ไม่อนุญาต / ไม่มี lockfile / รันไม่สำเร็จ → 🟡 "ยืนยันจากโค้ดไม่ได้ กรุณารัน npm audit เอง"
+- แก้ได้ด้วย: `npm audit fix` หรืออัปเดต package ที่แจ้ง แล้วทดสอบ build · เปิด Dependabot ใน GitHub
+
+**#26 ไม่สร้าง SQL หรือ filter ด้วยการต่อ string** (script, A05)
+- 🟡 `.or(\`...${x}\`)`/`.filter(\`...\`)` ของ Supabase, `sql.unsafe`, `$queryRawUnsafe`, `sql.raw`, `query(\`select ... ${x}\`)`, หรือ `execute '...' || x` ใน migration
+- ทำไม: ผู้ใช้อาจพิมพ์ข้อความที่กลายเป็นเงื่อนไขหรือคำสั่ง SQL เพิ่ม แล้วเห็นหรือแก้ข้อมูลที่ไม่ควรได้
+- แก้ได้ด้วย: ใช้ `.eq()/.ilike()` แยกค่า · ใช้ parameter (`$1`) · ใน plpgsql ใช้ `format('%I', ...)` หรือ `execute ... using`
+
+**#27 tool ของ AI agent มีสิทธิ์เท่าที่จำเป็น** (claude, LLM06)
+- 🟢 tool อ่านอย่างเดียว หรือ tool ที่เขียน/ลบ/ส่งข้อมูล จำกัดเฉพาะข้อมูลของผู้ใช้คนนั้น (ใช้ client ของผู้ใช้ + RLS หรือเช็ค user id) และให้ผู้ใช้กดยืนยันก่อนทำสิ่งที่ย้อนกลับไม่ได้
+- 🟡 tool เขียน/ลบได้โดยไม่มีการยืนยัน · 🔴 tool ใช้ service_role หรือรับ SQL/URL/อีเมลปลายทางจาก AI ได้อิสระ
+- แก้ได้ด้วย: แยก tool อ่านกับเขียน · ใช้ `needsApproval`/ขั้นยืนยันใน UI · จำกัด allowlist ของสิ่งที่ tool ทำได้
+
+**#28 system prompt ไม่ถูกส่งไปฝั่ง client** (script, LLM07)
+- 🟡 system prompt อยู่ในไฟล์ `'use client'` หรือในตัวแปร `NEXT_PUBLIC_*PROMPT*`/`VITE_*PROMPT*`
+- ทำไม: ใครก็เปิดดูได้จาก browser และ prompt มักมีกติกาภายในที่ใช้หาทางหลบได้ · อย่าใส่ secret ใน prompt เด็ดขาด
+- แก้ได้ด้วย: ย้าย prompt ไปไว้ใน API route หรือ Server Action
+
+**#29 ฟังก์ชัน security definer ไม่ข้าม RLS** (script, A01 · LLM08)
+- 🟡 ฟังก์ชันใน schema public ที่เป็น `security definer` แต่ไม่ `set search_path` หรือไม่กรองด้วย `auth.uid()` (พบบ่อยใน `match_documents` ของ RAG/pgvector)
+- ทำไม: security definer รันด้วยสิทธิ์เจ้าของ ข้าม RLS ผู้ใช้อาจค้นเจอเอกสารของคนอื่น
+- แก้ได้ด้วย: เปลี่ยนเป็น `security invoker` ถ้าไม่จำเป็น · ใส่ `set search_path = ''` · เพิ่ม `where user_id = auth.uid()` · ตาราง vector ต้องเปิด RLS เหมือนตารางอื่น (#3)
+
+## หมวด OWASP ที่ยังไม่ได้ตรวจ
+A06 Insecure Design, A08 Software/Data Integrity, LLM03 Supply Chain ของโมเดล, LLM04 Data/Model Poisoning, LLM09 Misinformation — ตรวจจากโค้ดได้ไม่ดี ให้บอกในรายงานตรง ๆ ว่ายังไม่ได้ตรวจ

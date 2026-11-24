@@ -1,0 +1,6 @@
+{
+  "name": "space",
+  "dependencies": {
+    "next": "15.5.7"
+  }
+}

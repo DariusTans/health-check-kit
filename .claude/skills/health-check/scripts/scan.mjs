@@ -9,6 +9,7 @@ import path from 'node:path';
 import { RUBRIC } from './lib/rubric.mjs';
 import { computeScore } from './lib/score.mjs';
 import { owaspCoverage } from './lib/owasp.mjs';
+import { computeReadiness, computeChanges } from './lib/readiness.mjs';
 import { sumUsage, findTranscript, tokensMarkdown } from './lib/tokens.mjs';
 import { walk, walkBundles } from './lib/walk.mjs';
 import { buildProfile } from './lib/profile.mjs';
@@ -74,12 +75,23 @@ function readFindings(file) {
 
 const writeJson = (file, j) => fs.writeFileSync(file, JSON.stringify(j, null, 2));
 
+/** Score and statuses of the last scored run, if its findings file is readable. */
+function readPrevious(file) {
+  try {
+    const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (typeof j.score !== 'number' || !Array.isArray(j.items)) return null;
+    return { scanned_at: j.scanned_at, score: j.score, statuses: Object.fromEntries(j.items.map((i) => [i.id, i.status])) };
+  } catch { return null; }
+}
+
 function cmdScan(target, args) {
   const root = path.resolve(target ?? '.');
   if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) die(`ไม่พบโฟลเดอร์โปรเจกต์: ${root}`);
   const lang = flag(args, 'lang') === 'en' ? 'en' : 'th';
-  const report = scan(root, lang);
   const out = path.join(root, OUT_NAME);
+  const previous = readPrevious(out);
+  const report = scan(root, lang);
+  if (previous) report.previous = previous;
   writeJson(out, report);
   const c = { pass: 0, warn: 0, fail: 0, na: 0, review: 0 };
   for (const it of report.items) c[it.status]++;
@@ -105,11 +117,16 @@ function cmdAudit(file) {
 function cmdScore(file) {
   const j = readFindings(file);
   const { score, capped, counts } = computeScore(j.items);
-  Object.assign(j, { score, capped, counts, scored_at: new Date().toISOString(), owasp: owaspCoverage(j.items) });
+  Object.assign(j, {
+    score, capped, counts, scored_at: new Date().toISOString(),
+    readiness: computeReadiness(j.items), changes: computeChanges(j.previous, j.items), owasp: owaspCoverage(j.items),
+  });
   writeJson(file, j);
   const left = j.items.filter((i) => i.status === 'review').map((i) => i.id);
   if (left.length) console.log(`WARN review left: ${left.join(',')} (นับเป็นครึ่งคะแนน)`);
-  console.log(`SCORE ${score}/100${capped ? ' CAPPED (มีข้อร้ายแรง คะแนนไม่เกิน 49)' : ''}`);
+  console.log(`SCORE ${score}/100${capped ? ' CAPPED (มีข้อร้ายแรง คะแนนไม่เกิน 49)' : ''}${j.changes ? ` (before ${j.changes.score_before})` : ''}`);
+  const verdict = j.lang === 'en' ? j.readiness.verdict_en : j.readiness.verdict_th;
+  console.log(`READINESS ${j.readiness.stages.map((st) => `${st.id}:${st.status}`).join(' ')} · ${verdict}`);
 }
 
 function cmdTokens(file, args) {

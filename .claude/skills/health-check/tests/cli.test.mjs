@@ -11,12 +11,12 @@ const cli = (...args) => execFileSync(process.execPath, [CLI, ...args], { encodi
 const readJson = (root) => JSON.parse(fs.readFileSync(path.join(root, 'health-check-findings.json'), 'utf8'));
 const listing = (dir) => fs.readdirSync(dir, { recursive: true }).map(String).sort();
 
-test('scan writes 24 items with cap items failing on vuln-app, score <= 49', () => {
+test('scan writes 29 items with cap items failing on vuln-app, score <= 49', () => {
   const root = tmpCopy('vuln-app');
   const out = cli('scan', root);
   assert.match(out, /health-check-findings\.json/);
   const j = readJson(root);
-  assert.equal(j.items.length, 24);
+  assert.equal(j.items.length, 29);
   assert.equal(j.profile.framework, 'next-app');
   for (const id of [1, 2, 3, 9]) assert.equal(j.items.find((i) => i.id === id).status, 'fail', `item ${id}`);
   const s = cli('score', path.join(root, 'health-check-findings.json'));

@@ -57,12 +57,12 @@ export function tokensMarkdown(usage, lang) {
   const en = lang === 'en';
   if (!usage) {
     return en
-      ? '## Tokens used\nCould not read token usage (only available when run in Claude Code on this machine).'
-      : '## จำนวน token ที่ใช้\nอ่านจำนวน token ไม่ได้ (ใช้ได้เฉพาะเมื่อรันใน Claude Code บนเครื่อง)';
+      ? '### Tokens used\nCould not read token usage (only available when run in Claude Code on this machine).'
+      : '### จำนวน token ที่ใช้\nอ่านจำนวน token ไม่ได้ (ใช้ได้เฉพาะเมื่อรันใน Claude Code บนเครื่อง)';
   }
   const head = en
-    ? '## Tokens used\n| Phase | Input | Output | Cache write | Cache read | Total |\n|---|---:|---:|---:|---:|---:|'
-    : '## จำนวน token ที่ใช้\n| ช่วง | Input | Output | Cache write | Cache read | รวม |\n|---|---:|---:|---:|---:|---:|';
+    ? '### Tokens used\n| Phase | Input | Output | Cache write | Cache read | Total |\n|---|---:|---:|---:|---:|---:|'
+    : '### จำนวน token ที่ใช้\n| ช่วง | Input | Output | Cache write | Cache read | รวม |\n|---|---:|---:|---:|---:|---:|';
   const row = (label, u) => `| ${label} | ${fmt(u.input)} | ${fmt(u.output)} | ${fmt(u.cache_write)} | ${fmt(u.cache_read)} | ${fmt(u.total)} |`;
   const note = en
     ? '*From the Claude Code session log. Does not include the final chat summary.*'

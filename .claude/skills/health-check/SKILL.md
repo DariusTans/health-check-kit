@@ -3,7 +3,7 @@ name: health-check
 description: ตรวจสุขภาพแอปที่สร้างด้วย AI (Next.js/Vite + Supabase) ว่าพร้อมเปิดให้ลูกค้าใช้จริงไหม ออกรายงานภาษาไทยหรืออังกฤษ แดง/เหลือง/เขียว พร้อมคะแนน X/100 และป้าย OWASP ใช้เมื่อผู้ใช้พูดว่า "ตรวจสุขภาพแอป", "health check", "/health-check", "แอปพร้อมขึ้น production ไหม", "เช็คช่องโหว่ก่อนเปิดใช้", "production readiness check", "is my app ready to launch", "OWASP check".
 ---
 
-# Health Check v0.1
+# Health Check v0.2
 
 ตรวจโปรเจกต์จากโค้ด (อ่านอย่างเดียว) แล้วเขียนรายงาน `health-check-report.md` ไว้ที่ root ของโปรเจกต์
 
@@ -49,14 +49,15 @@ description: ตรวจสุขภาพแอปที่สร้างด�
 รัน `node "SCRIPT" score "FINDINGS"` ห้ามคำนวณคะแนนเอง คำสั่งนี้เขียน `score`, `owasp` (ความครอบคลุม 20 หมวด) และ `scored_at` ลงใน FINDINGS
 
 ### 5. เขียนรายงาน
-เขียน `TARGET/health-check-report.md` ตาม `references/report-template-<LANG>.md`
-- แต่ละข้อที่ไม่ผ่าน: ชื่อข้อ (`title_th` หรือ `title_en`) + ป้าย OWASP · พบที่ไหน (`file:line`) · ทำไมสำคัญ (1 บรรทัด) · **แก้ได้ด้วยอะไร** (จาก rubric)
-- เรียง 🔴 ก่อน แล้วค่อย 🟡 · ข้อ 🟢 กับ ⚪ ให้ใส่เป็นรายการสั้น ๆ
-- ตาราง OWASP ใช้ค่า `owasp` จาก FINDINGS เท่านั้น
-- คงบรรทัด `<!-- HEALTH_CHECK_TOKENS -->` ไว้ตามแม่แบบ
+เขียน `TARGET/health-check-report.md` ตาม `references/report-template-<LANG>.md` โดยเรียง: แอปนี้คืออะไร → พร้อมใช้กับ user จริงแค่ไหน → 🔴 → 🟡 → เช็คลิสต์นอกโค้ด → 🟢/⚪ → ขั้นต่อไป → ภาคผนวก
+- ส่วน "พร้อมใช้กับ user จริงแค่ไหน" ใช้ `readiness` (ประโยคตัดสิน + 4 ขั้น) และ `changes` จาก FINDINGS เท่านั้น ห้ามตัดสินขั้นเอง
+- แต่ละข้อ 🔴/🟡: ชื่อข้อ + ป้าย OWASP · **ถ้าไม่แก้จะเกิดอะไร** (ผลต่อธุรกิจ/ผู้ใช้ ไม่ใช่ศัพท์เทคนิค) · พบที่ไหน (`file:line`) · เวลาประมาณ · **prompt ให้ AI แก้** จาก `references/fix-prompts.md` ที่เติมไฟล์/บรรทัด/ชื่อจริงแล้ว
+- ข้อที่ต้องทำนอกโค้ด (เช่น #15, #19 บน Supabase Pro, #25 ที่ไม่ได้รัน audit) ไปอยู่ในเช็คลิสต์ ไม่ต้องมี prompt
+- "ทำได้ดีแล้ว" เลือก 1–2 ข้อที่ผ่านจริงและสำคัญกับแอปนี้ เขียนให้เจาะจง
+- ตาราง OWASP ใช้ค่า `owasp` จาก FINDINGS เท่านั้น · คงบรรทัด `<!-- HEALTH_CHECK_TOKENS -->` ไว้ตามแม่แบบ
 
 ### 6. นับ token
 รัน `node "SCRIPT" tokens "FINDINGS"` — script แทนที่บรรทัด `<!-- HEALTH_CHECK_TOKENS -->` ด้วยตารางจำนวน token (สำรวจและตัดสิน / เขียนรายงาน) และพิมพ์ `TOKENS explore=… report=… total=…` หรือ `TOKENS unavailable`
 
 ### 7. สรุปในแชท
-บอกคะแนน X/100 (ถ้า CAPPED ให้อธิบายว่าทำไม), จำนวน 🔴/🟡, ข้อ 🔴 ที่ควรแก้ก่อน 3 ข้อ, จำนวน token ที่ script พิมพ์ (หรือบอกว่าอ่านไม่ได้) และ path ของรายงาน
+บอกประโยคตัดสินจาก `readiness`, คะแนน X/100 (ถ้า CAPPED ให้อธิบายว่าทำไม · ถ้ามี `changes` ให้บอกคะแนนครั้งก่อน), จำนวน 🔴/🟡, ข้อ 🔴 ที่ควรแก้ก่อน 3 ข้อ, จำนวน token ที่ script พิมพ์ (หรือบอกว่าอ่านไม่ได้) และ path ของรายงาน

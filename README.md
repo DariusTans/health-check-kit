@@ -63,7 +63,7 @@ Health Check Kit คือ "หมอ" ที่ให้ AI ช่วยตร�
 
 ```text
 ช่วยติดตั้ง Health Check Kit ให้หน่อย
-1. clone repo นี้ไปไว้ในโฟลเดอร์ชั่วคราว: <ใส่ลิงก์ GitHub ของ repo นี้>
+1. clone repo นี้ไปไว้ในโฟลเดอร์ชั่วคราว: https://github.com/DariusTans/heath-check-kit.git
 2. ก๊อปโฟลเดอร์ .claude/skills/health-check ไปไว้ในโฟลเดอร์ skills ของ AI agent ที่คุณเป็นอยู่
    - ถ้าเป็น Claude Code: ~/.claude/skills/health-check
    - ถ้าเป็น agent อื่น: ใช้โฟลเดอร์ skills ตามที่ agent นั้นรองรับ
